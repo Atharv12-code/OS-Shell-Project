@@ -25,14 +25,21 @@ public class Main {
     private static String[] parseCommand(String input) {
         List<String> args = new ArrayList<>();
         StringBuilder current = new StringBuilder();
+
         boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'') {
+            if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
-            } else if (Character.isWhitespace(c) && !inSingleQuotes) {
+            } else if (c == '"' && !inSingleQuotes) {
+                inDoubleQuotes = !inDoubleQuotes;
+            } else if (Character.isWhitespace(c)
+                    && !inSingleQuotes
+                    && !inDoubleQuotes) {
+
                 if (current.length() > 0) {
                     args.add(current.toString());
                     current.setLength(0);
@@ -56,8 +63,12 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
-            String commandLine = scanner.nextLine();
 
+            if (!scanner.hasNextLine()) {
+                break;
+            }
+
+            String commandLine = scanner.nextLine();
             String[] parts = parseCommand(commandLine);
 
             if (parts.length == 0) {
@@ -146,7 +157,7 @@ public class Main {
                 continue;
             }
 
-            // external command
+            // External command
             String executable = findExecutable(parts[0]);
 
             if (executable != null) {
