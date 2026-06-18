@@ -32,11 +32,23 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'' && !inDoubleQuotes) {
+            // Backslash escaping outside quotes
+            if (c == '\\' && !inSingleQuotes && !inDoubleQuotes) {
+                if (i + 1 < input.length()) {
+                    current.append(input.charAt(i + 1));
+                    i++;
+                }
+            }
+            // Single quotes
+            else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
-            } else if (c == '"' && !inSingleQuotes) {
+            }
+            // Double quotes
+            else if (c == '"' && !inSingleQuotes) {
                 inDoubleQuotes = !inDoubleQuotes;
-            } else if (Character.isWhitespace(c)
+            }
+            // Argument separator
+            else if (Character.isWhitespace(c)
                     && !inSingleQuotes
                     && !inDoubleQuotes) {
 
@@ -44,7 +56,9 @@ public class Main {
                     args.add(current.toString());
                     current.setLength(0);
                 }
-            } else {
+            }
+            // Normal character
+            else {
                 current.append(c);
             }
         }
