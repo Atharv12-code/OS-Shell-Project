@@ -1,4 +1,6 @@
 import java.io.File;
+import java.io.FileWriter;
+import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -32,7 +34,6 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            // Inside double quotes
             if (inDoubleQuotes && c == '\\') {
                 if (i + 1 < input.length()) {
                     char next = input.charAt(i + 1);
@@ -46,28 +47,16 @@ public class Main {
                 } else {
                     current.append('\\');
                 }
-            }
-
-            // Outside quotes
-            else if (!inSingleQuotes && !inDoubleQuotes && c == '\\') {
+            } else if (!inSingleQuotes && !inDoubleQuotes && c == '\\') {
                 if (i + 1 < input.length()) {
                     current.append(input.charAt(i + 1));
                     i++;
                 }
-            }
-
-            // Single quotes
-            else if (c == '\'' && !inDoubleQuotes) {
+            } else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
-            }
-
-            // Double quotes
-            else if (c == '"' && !inSingleQuotes) {
+            } else if (c == '"' && !inSingleQuotes) {
                 inDoubleQuotes = !inDoubleQuotes;
-            }
-
-            // Whitespace separator
-            else if (Character.isWhitespace(c)
+            } else if (Character.isWhitespace(c)
                     && !inSingleQuotes
                     && !inDoubleQuotes) {
 
@@ -75,10 +64,7 @@ public class Main {
                     args.add(current.toString());
                     current.setLength(0);
                 }
-            }
-
-            // Normal character
-            else {
+            } else {
                 current.append(c);
             }
         }
@@ -109,6 +95,26 @@ public class Main {
                 continue;
             }
 
+            // Handle > and 1>
+            String redirectFile = null;
+            List<String> commandParts = new ArrayList<>();
+
+            for (int i = 0; i < parts.length; i++) {
+                if (parts[i].equals(">") || parts[i].equals("1>")) {
+                    if (i + 1 < parts.length) {
+                        redirectFile = parts[i + 1];
+                    }
+                    break;
+                }
+                commandParts.add(parts[i]);
+            }
+
+            parts = commandParts.toArray(new String[0]);
+
+            if (parts.length == 0) {
+                continue;
+            }
+
             // exit
             if (parts[0].equals("exit")) {
                 break;
@@ -116,7 +122,15 @@ public class Main {
 
             // pwd
             if (parts[0].equals("pwd")) {
-                System.out.println(currentDirectory.getCanonicalPath());
+                String output = currentDirectory.getCanonicalPath();
+
+                if (redirectFile != null) {
+                    try (PrintWriter pw = new PrintWriter(new FileWriter(redirectFile))) {
+                        pw.println(output);
+                    }
+                } else {
+                    System.out.println(output);
+                }
                 continue;
             }
 
@@ -153,13 +167,23 @@ public class Main {
 
             // echo
             if (parts[0].equals("echo")) {
+                StringBuilder output = new StringBuilder();
+
                 for (int i = 1; i < parts.length; i++) {
                     if (i > 1) {
-                        System.out.print(" ");
+                        output.append(" ");
                     }
-                    System.out.print(parts[i]);
+                    output.append(parts[i]);
                 }
-                System.out.println();
+
+                if (redirectFile != null) {
+                    try (PrintWriter pw = new PrintWriter(new FileWriter(redirectFile))) {
+                        pw.println(output);
+                    }
+                } else {
+                    System.out.println(output);
+                }
+
                 continue;
             }
 
@@ -170,6 +194,7 @@ public class Main {
                 }
 
                 String cmd = parts[1];
+                String output;
 
                 if (cmd.equals("echo")
                         || cmd.equals("exit")
@@ -177,15 +202,23 @@ public class Main {
                         || cmd.equals("pwd")
                         || cmd.equals("cd")) {
 
-                    System.out.println(cmd + " is a shell builtin");
+                    output = cmd + " is a shell builtin";
                 } else {
                     String executable = findExecutable(cmd);
 
                     if (executable != null) {
-                        System.out.println(cmd + " is " + executable);
+                        output = cmd + " is " + executable;
                     } else {
-                        System.out.println(cmd + ": not found");
+                        output = cmd + ": not found";
                     }
+                }
+
+                if (redirectFile != null) {
+                    try (PrintWriter pw = new PrintWriter(new FileWriter(redirectFile))) {
+                        pw.println(output);
+                    }
+                } else {
+                    System.out.println(output);
                 }
 
                 continue;
@@ -195,11 +228,17 @@ public class Main {
             String executable = findExecutable(parts[0]);
 
             if (executable != null) {
-                Process process = new ProcessBuilder(parts)
-                        .directory(currentDirectory)
-                        .inheritIO()
-                        .start();
+                ProcessBuilder pb = new ProcessBuilder(parts);
+                pb.directory(currentDirectory);
 
+                if (redirectFile != null) {
+                    pb.redirectOutput(new File(redirectFile));
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                } else {
+                    pb.inheritIO();
+                }
+
+                Process process = pb.start();
                 process.waitFor();
             } else {
                 System.out.println(parts[0] + ": command not found");
@@ -208,4 +247,4 @@ public class Main {
 
         scanner.close();
     }
-}
+} 
