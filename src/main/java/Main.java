@@ -36,18 +36,26 @@ public class Main {
 
             // pwd
             if (commandLine.equals("pwd")) {
-                System.out.println(currentDirectory.getAbsolutePath());
+                System.out.println(currentDirectory.getCanonicalPath());
                 continue;
             }
 
-            // cd (absolute paths only)
+            // cd
             if (commandLine.startsWith("cd ")) {
                 String path = commandLine.substring(3);
 
-                File target = new File(path);
+                File target;
+
+                if (new File(path).isAbsolute()) {
+                    target = new File(path);
+                } else {
+                    target = new File(currentDirectory, path);
+                }
+
+                target = target.getCanonicalFile();
 
                 if (target.exists() && target.isDirectory()) {
-                    currentDirectory = target.getCanonicalFile();
+                    currentDirectory = target;
                 } else {
                     System.out.println("cd: " + path + ": No such file or directory");
                 }
