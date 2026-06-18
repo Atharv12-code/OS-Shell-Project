@@ -29,20 +29,21 @@ public class Main {
             System.out.print("$ ");
             String commandLine = scanner.nextLine();
 
-            // exit
             if (commandLine.equals("exit")) {
                 break;
             }
 
-            // pwd
             if (commandLine.equals("pwd")) {
                 System.out.println(currentDirectory.getCanonicalPath());
                 continue;
             }
 
-            // cd
             if (commandLine.startsWith("cd ")) {
                 String path = commandLine.substring(3);
+
+                if (path.equals("~")) {
+                    path = System.getenv("HOME");
+                }
 
                 File target;
 
@@ -63,13 +64,11 @@ public class Main {
                 continue;
             }
 
-            // echo
             if (commandLine.startsWith("echo ")) {
                 System.out.println(commandLine.substring(5));
                 continue;
             }
 
-            // type
             if (commandLine.startsWith("type ")) {
                 String cmd = commandLine.substring(5);
 
@@ -93,7 +92,6 @@ public class Main {
                 continue;
             }
 
-            // external command
             String[] parts = commandLine.split(" ");
             String executable = findExecutable(parts[0]);
 
