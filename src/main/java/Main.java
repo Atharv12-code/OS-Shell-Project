@@ -9,9 +9,7 @@ public class Main {
             return null;
         }
 
-        String[] paths = pathEnv.split(File.pathSeparator);
-
-        for (String dir : paths) {
+        for (String dir : pathEnv.split(File.pathSeparator)) {
             File file = new File(dir, cmd);
 
             if (file.exists() && file.canExecute()) {
@@ -25,55 +23,75 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
 
+        File currentDirectory = new File(System.getProperty("user.dir"));
+
         while (true) {
             System.out.print("$ ");
             String commandLine = scanner.nextLine();
 
-            // exit builtin
+            // exit
             if (commandLine.equals("exit")) {
                 break;
             }
 
-            // pwd builtin
+            // pwd
             if (commandLine.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDirectory.getAbsolutePath());
                 continue;
             }
 
-            // echo builtin
+            // cd (absolute paths only)
+            if (commandLine.startsWith("cd ")) {
+                String path = commandLine.substring(3);
+
+                File target = new File(path);
+
+                if (target.exists() && target.isDirectory()) {
+                    currentDirectory = target.getCanonicalFile();
+                } else {
+                    System.out.println("cd: " + path + ": No such file or directory");
+                }
+
+                continue;
+            }
+
+            // echo
             if (commandLine.startsWith("echo ")) {
                 System.out.println(commandLine.substring(5));
                 continue;
             }
 
-            // type builtin
+            // type
             if (commandLine.startsWith("type ")) {
                 String cmd = commandLine.substring(5);
 
-                if (cmd.equals("echo") ||
-                    cmd.equals("exit") ||
-                    cmd.equals("type") ||
-                    cmd.equals("pwd")) {
+                if (cmd.equals("echo")
+                        || cmd.equals("exit")
+                        || cmd.equals("type")
+                        || cmd.equals("pwd")
+                        || cmd.equals("cd")) {
 
                     System.out.println(cmd + " is a shell builtin");
                 } else {
-                    String path = findExecutable(cmd);
+                    String executable = findExecutable(cmd);
 
-                    if (path != null) {
-                        System.out.println(cmd + " is " + path);
+                    if (executable != null) {
+                        System.out.println(cmd + " is " + executable);
                     } else {
                         System.out.println(cmd + ": not found");
                     }
                 }
+
                 continue;
             }
 
-            // External command execution
+            // external command
             String[] parts = commandLine.split(" ");
             String executable = findExecutable(parts[0]);
 
             if (executable != null) {
                 Process process = new ProcessBuilder(parts)
+                        .directory(currentDirectory)
                         .inheritIO()
                         .start();
 
