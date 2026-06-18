@@ -13,6 +13,7 @@ public class Main {
 
         for (String dir : paths) {
             File file = new File(dir, cmd);
+
             if (file.exists() && file.canExecute()) {
                 return file.getAbsolutePath();
             }
@@ -26,22 +27,34 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
-
             String commandLine = scanner.nextLine();
 
+            // exit builtin
             if (commandLine.equals("exit")) {
                 break;
             }
 
+            // pwd builtin
+            if (commandLine.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
+                continue;
+            }
+
+            // echo builtin
             if (commandLine.startsWith("echo ")) {
                 System.out.println(commandLine.substring(5));
                 continue;
             }
 
+            // type builtin
             if (commandLine.startsWith("type ")) {
                 String cmd = commandLine.substring(5);
 
-                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type")) {
+                if (cmd.equals("echo") ||
+                    cmd.equals("exit") ||
+                    cmd.equals("type") ||
+                    cmd.equals("pwd")) {
+
                     System.out.println(cmd + " is a shell builtin");
                 } else {
                     String path = findExecutable(cmd);
@@ -55,8 +68,8 @@ public class Main {
                 continue;
             }
 
+            // External command execution
             String[] parts = commandLine.split(" ");
-
             String executable = findExecutable(parts[0]);
 
             if (executable != null) {
