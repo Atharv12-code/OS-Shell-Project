@@ -34,6 +34,7 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
+            // Backslashes inside double quotes
             if (inDoubleQuotes && c == '\\') {
                 if (i + 1 < input.length()) {
                     char next = input.charAt(i + 1);
@@ -47,16 +48,28 @@ public class Main {
                 } else {
                     current.append('\\');
                 }
-            } else if (!inSingleQuotes && !inDoubleQuotes && c == '\\') {
+            }
+
+            // Backslashes outside quotes
+            else if (!inSingleQuotes && !inDoubleQuotes && c == '\\') {
                 if (i + 1 < input.length()) {
                     current.append(input.charAt(i + 1));
                     i++;
                 }
-            } else if (c == '\'' && !inDoubleQuotes) {
+            }
+
+            // Single quotes
+            else if (c == '\'' && !inDoubleQuotes) {
                 inSingleQuotes = !inSingleQuotes;
-            } else if (c == '"' && !inSingleQuotes) {
+            }
+
+            // Double quotes
+            else if (c == '"' && !inSingleQuotes) {
                 inDoubleQuotes = !inDoubleQuotes;
-            } else if (Character.isWhitespace(c)
+            }
+
+            // Argument separator
+            else if (Character.isWhitespace(c)
                     && !inSingleQuotes
                     && !inDoubleQuotes) {
 
@@ -64,7 +77,10 @@ public class Main {
                     args.add(current.toString());
                     current.setLength(0);
                 }
-            } else {
+            }
+
+            // Normal character
+            else {
                 current.append(c);
             }
         }
@@ -118,6 +134,26 @@ public class Main {
 
             if (parts.length == 0) {
                 continue;
+            }
+
+            // Create/truncate stderr redirection file immediately
+            if (stderrFile != null) {
+                File f = new File(stderrFile);
+                File parent = f.getParentFile();
+                if (parent != null) {
+                    parent.mkdirs();
+                }
+                new PrintWriter(new FileWriter(f, false)).close();
+            }
+
+            // Create/truncate stdout redirection file immediately
+            if (stdoutFile != null) {
+                File f = new File(stdoutFile);
+                File parent = f.getParentFile();
+                if (parent != null) {
+                    parent.mkdirs();
+                }
+                new PrintWriter(new FileWriter(f, false)).close();
             }
 
             // exit
