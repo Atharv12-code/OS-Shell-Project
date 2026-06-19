@@ -11,13 +11,15 @@ public class Main {
         int id;
         Process process;
         String command;
-        String status; 
+        String status;
+        boolean notified; // true once reapAndNotifyPassive has printed the done line
 
         Job(int id, Process process, String command) {
             this.id = id;
             this.process = process;
             this.command = command;
             this.status = "Running";
+            this.notified = false;
         }
     }
 
@@ -202,12 +204,22 @@ public class Main {
                 } catch (Exception e) {}
             }
         } else if (command.equals("jobs")) {
+            // First update all job states
             updateJobStates();
+
+            // Print all jobs; Done/Terminated entries are shown then removed
+            List<Job> toRemove = new ArrayList<>();
             for (Job job : jobTable) {
                 String indicator = getJobIndicator(job);
-                System.out.println("[" + job.id + "]" + indicator + "  " + job.status + "                 " + job.command + (job.status.equals("Running") ? " &" : ""));
+                boolean isDone = job.status.equals("Done") || job.status.equals("Terminated");
+                // Show running jobs with " &", done/terminated without
+                String suffix = (!isDone) ? " &" : "";
+                System.out.println("[" + job.id + "]" + indicator + "  " + job.status + "                 " + job.command + suffix);
+                if (isDone) {
+                    toRemove.add(job);
+                }
             }
-            jobTable.removeIf(job -> job.status.equals("Done") || job.status.equals("Terminated"));
+            jobTable.removeAll(toRemove);
         }
     }
 
@@ -248,7 +260,6 @@ public class Main {
     }
 
     private static void handleMultiPipeline(List<String> partsList) throws Exception {
-        // 1. Segment partsList into an arbitrary count of distinct pipeline stages
         List<List<String>> stages = new ArrayList<>();
         List<String> currentStage = new ArrayList<>();
         
@@ -268,7 +279,6 @@ public class Main {
 
         if (stages.isEmpty()) return;
 
-        // 2. Parse out any file redirection parameters bound to the very last pipeline stage
         List<String> lastStage = stages.get(stages.size() - 1);
         String redirectFile = null;
         String redirectErrFile = null;
@@ -294,7 +304,6 @@ public class Main {
             lastStage.remove(redirectIndex);
         }
 
-        // 3. Verify executable availability across all stages
         List<ProcessBuilder> pbs = new ArrayList<>();
         for (List<String> stageArgs : stages) {
             String cmd = stageArgs.get(0);
@@ -307,13 +316,11 @@ public class Main {
             pbs.add(pb);
         }
 
-        // 4. Link standard pipeline redirection states uniformly
         pbs.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
         for (int i = 0; i < pbs.size(); i++) {
             pbs.get(i).redirectError(ProcessBuilder.Redirect.INHERIT);
         }
 
-        // Apply tail redirection constraints onto the final element in the chain
         ProcessBuilder finalPb = pbs.get(pbs.size() - 1);
         if (redirectFile != null) {
             File f = redirectFile.startsWith("/") ? new File(redirectFile) : new File(System.getProperty("user.dir"), redirectFile);
@@ -329,7 +336,6 @@ public class Main {
             finalPb.redirectError(appendErr ? ProcessBuilder.Redirect.appendTo(f) : ProcessBuilder.Redirect.to(f));
         }
 
-        // 5. Build and launch the multi-stage system process pipeline pipeline
         List<Process> pipeline = ProcessBuilder.startPipeline(pbs);
 
         for (Process p : pipeline) {
@@ -339,31 +345,42 @@ public class Main {
 
     private static void updateJobStates() {
         for (Job job : jobTable) {
-            if (!job.process.isAlive() && job.status.equals("Running")) {
-                try {
-                    job.status = (job.process.exitValue() == 0) ? "Done" : "Terminated";
-                } catch (IllegalThreadStateException e) {}
+            if (!job.process.isAlive()) {
+                if (job.status.equals("Running")) {
+                    try {
+                        job.status = (job.process.exitValue() == 0) ? "Done" : "Terminated";
+                    } catch (IllegalThreadStateException e) {}
+                }
             }
         }
     }
 
+    /**
+     * Called before each prompt. Detects newly-finished background jobs,
+     * prints a notification line, marks them as notified, and removes them.
+     * Jobs that are still Running are left alone so `jobs` can report them.
+     */
     private static void reapAndNotifyPassive() {
-        List<Job> jobsToRemove = new ArrayList<>();
+        List<Job> toRemove = new ArrayList<>();
         for (Job job : jobTable) {
-            if (!job.process.isAlive()) {
+            if (!job.process.isAlive() && !job.notified) {
+                // Update status if still marked Running
                 if (job.status.equals("Running")) {
                     try {
                         job.status = (job.process.exitValue() == 0) ? "Done" : "Terminated";
                     } catch (IllegalThreadStateException e) { continue; }
                 }
+                // Only notify for truly terminal states
                 if (job.status.equals("Done") || job.status.equals("Terminated")) {
+                    job.notified = true;
                     String indicator = getJobIndicator(job);
-                    System.out.println("[" + job.id + "]" + indicator + "  " + job.status + "                 " + job.command + (job.status.equals("Terminated") ? " &" : ""));
-                    jobsToRemove.add(job);
+                    // Notification: no " &" suffix
+                    System.out.println("[" + job.id + "]" + indicator + "  " + job.status + "                 " + job.command);
+                    toRemove.add(job);
                 }
             }
         }
-        jobTable.removeAll(jobsToRemove);
+        jobTable.removeAll(toRemove);
     }
 
     private static List<String> parseArguments(String input) {
