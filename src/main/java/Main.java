@@ -89,27 +89,32 @@ public class Main {
             }
 
             String commandLine = scanner.nextLine();
-            String[] parts = parseCommand(commandLine);
+            String[] parsed = parseCommand(commandLine);
 
-            if (parts.length == 0) {
+            if (parsed.length == 0) {
                 continue;
             }
 
-            // Handle > and 1>
-            String redirectFile = null;
+            String stdoutFile = null;
+            String stderrFile = null;
+
             List<String> commandParts = new ArrayList<>();
 
-            for (int i = 0; i < parts.length; i++) {
-                if (parts[i].equals(">") || parts[i].equals("1>")) {
-                    if (i + 1 < parts.length) {
-                        redirectFile = parts[i + 1];
+            for (int i = 0; i < parsed.length; i++) {
+                if (parsed[i].equals(">") || parsed[i].equals("1>")) {
+                    if (i + 1 < parsed.length) {
+                        stdoutFile = parsed[++i];
                     }
-                    break;
+                } else if (parsed[i].equals("2>")) {
+                    if (i + 1 < parsed.length) {
+                        stderrFile = parsed[++i];
+                    }
+                } else {
+                    commandParts.add(parsed[i]);
                 }
-                commandParts.add(parts[i]);
             }
 
-            parts = commandParts.toArray(new String[0]);
+            String[] parts = commandParts.toArray(new String[0]);
 
             if (parts.length == 0) {
                 continue;
@@ -124,8 +129,8 @@ public class Main {
             if (parts[0].equals("pwd")) {
                 String output = currentDirectory.getCanonicalPath();
 
-                if (redirectFile != null) {
-                    try (PrintWriter pw = new PrintWriter(new FileWriter(redirectFile))) {
+                if (stdoutFile != null) {
+                    try (PrintWriter pw = new PrintWriter(new FileWriter(stdoutFile))) {
                         pw.println(output);
                     }
                 } else {
@@ -146,20 +151,24 @@ public class Main {
                     path = System.getenv("HOME");
                 }
 
-                File target;
-
-                if (new File(path).isAbsolute()) {
-                    target = new File(path);
-                } else {
-                    target = new File(currentDirectory, path);
-                }
+                File target = new File(path).isAbsolute()
+                        ? new File(path)
+                        : new File(currentDirectory, path);
 
                 target = target.getCanonicalFile();
 
                 if (target.exists() && target.isDirectory()) {
                     currentDirectory = target;
                 } else {
-                    System.out.println("cd: " + parts[1] + ": No such file or directory");
+                    String error = "cd: " + parts[1] + ": No such file or directory";
+
+                    if (stderrFile != null) {
+                        try (PrintWriter pw = new PrintWriter(new FileWriter(stderrFile))) {
+                            pw.println(error);
+                        }
+                    } else {
+                        System.out.println(error);
+                    }
                 }
 
                 continue;
@@ -176,8 +185,8 @@ public class Main {
                     output.append(parts[i]);
                 }
 
-                if (redirectFile != null) {
-                    try (PrintWriter pw = new PrintWriter(new FileWriter(redirectFile))) {
+                if (stdoutFile != null) {
+                    try (PrintWriter pw = new PrintWriter(new FileWriter(stdoutFile))) {
                         pw.println(output);
                     }
                 } else {
@@ -213,8 +222,8 @@ public class Main {
                     }
                 }
 
-                if (redirectFile != null) {
-                    try (PrintWriter pw = new PrintWriter(new FileWriter(redirectFile))) {
+                if (stdoutFile != null) {
+                    try (PrintWriter pw = new PrintWriter(new FileWriter(stdoutFile))) {
                         pw.println(output);
                     }
                 } else {
@@ -224,27 +233,40 @@ public class Main {
                 continue;
             }
 
-            // External command
+            // External commands
             String executable = findExecutable(parts[0]);
 
             if (executable != null) {
                 ProcessBuilder pb = new ProcessBuilder(parts);
                 pb.directory(currentDirectory);
 
-                if (redirectFile != null) {
-                    pb.redirectOutput(new File(redirectFile));
-                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                if (stdoutFile != null) {
+                    pb.redirectOutput(new File(stdoutFile));
                 } else {
-                    pb.inheritIO();
+                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                }
+
+                if (stderrFile != null) {
+                    pb.redirectError(new File(stderrFile));
+                } else {
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                 }
 
                 Process process = pb.start();
                 process.waitFor();
             } else {
-                System.out.println(parts[0] + ": command not found");
+                String error = parts[0] + ": command not found";
+
+                if (stderrFile != null) {
+                    try (PrintWriter pw = new PrintWriter(new FileWriter(stderrFile))) {
+                        pw.println(error);
+                    }
+                } else {
+                    System.out.println(error);
+                }
             }
         }
 
         scanner.close();
     }
-} 
+}
