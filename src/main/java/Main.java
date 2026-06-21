@@ -12,7 +12,7 @@ public class Main {
         Process process;
         String command;
         String status;
-        boolean notified; // true once reapAndNotifyPassive has printed the done line
+        boolean notified; 
 
         Job(int id, Process process, String command) {
             this.id = id;
@@ -204,15 +204,14 @@ public class Main {
                 } catch (Exception e) {}
             }
         } else if (command.equals("jobs")) {
-            // First update all job states
+
             updateJobStates();
 
-            // Print all jobs; Done/Terminated entries are shown then removed
             List<Job> toRemove = new ArrayList<>();
             for (Job job : jobTable) {
                 String indicator = getJobIndicator(job);
                 boolean isDone = job.status.equals("Done") || job.status.equals("Terminated");
-                // Show running jobs with " &", done/terminated without
+
                 String suffix = (!isDone) ? " &" : "";
                 System.out.println("[" + job.id + "]" + indicator + "  " + job.status + "                 " + job.command + suffix);
                 if (isDone) {
@@ -355,11 +354,7 @@ public class Main {
         }
     }
 
-    /**
-     * Called before each prompt. Detects newly-finished background jobs,
-     * prints a notification line, marks them as notified, and removes them.
-     * Jobs that are still Running are left alone so `jobs` can report them.
-     */
+
     private static void reapAndNotifyPassive() {
         List<Job> toRemove = new ArrayList<>();
         for (Job job : jobTable) {
